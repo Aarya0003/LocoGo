@@ -120,4 +120,8 @@ export function settleQuick(s, cityId, score) {
 }
 
 /** Re-read the save before changing it, so a second open tab cannot overwrite credits earned in another. */
-export function refreshCareer(s) { return Object.assign(s, loadCareer()); }
+export function refreshCareer(s) {
+  let raw = null;
+  try { raw = localStorage.getItem(KEY); } catch (e) { return s; }      // storage blocked: keep what is in memory
+  return raw ? Object.assign(s, loadCareer()) : s;
+}

@@ -64,7 +64,7 @@ export function hashStr(str) {
 export function touchStreak(s) {
   const today = dayKey();
   if (s.streak.day === today) return null;
-  if (s.streak.day && today < s.streak.day) return null;    // the clock or time zone moved backwards: not a new day
+  if (s.streak.day && today < s.streak.day && Date.parse(s.streak.day) - Date.parse(today) <= 864e5) return null;    // the clock or time zone moved backwards: not a new day
   const y = new Date(); y.setDate(y.getDate() - 1);
   s.streak.n = s.streak.day === dayKey(y) ? s.streak.n + 1 : 1;
   s.streak.day = today;

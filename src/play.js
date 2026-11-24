@@ -76,8 +76,8 @@ export class Arcade {
   up(n) { this.mult = Math.min(9, this.mult + n); this.bestMult = Math.max(this.bestMult, this.mult); }
   drop(why) {
     // one mistake costs the combo once: a SPAD also triggers a penalty brake and a failed event in the same frame
-    if (this._dropT === this.t) return;
-    this._dropT = this.t;
+    if (this._dropF === this.g.frameN) return;
+    this._dropF = this.g.frameN;
     this.chain = 0;
     if (this.mult > 1) { this.mult = Math.max(1, Math.floor(this.mult / 2)); this.stats.dropped++; this.g.pop(`COMBO LOST`, 'bad', why); }
     else this.g.msg(why, 'bad', 3);

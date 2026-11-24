@@ -67,7 +67,7 @@ export class Events {
     this.rv = rng(((seed || 1) ^ 0x2545f491) >>> 0);
     this.enabled = enabled;
     this.count = 0; this.cleared = 0; this.last = ''; this.stormed = false;
-    this.plan = this._plan(); this.pi = 0; this.tries = 0;
+    this.plan = this._plan(); this.pi = 0; this.tries = 0; this.dead = new Set();
     this.wait = this.g.quick ? 8 + this.r() * 5 : 24 + this.r() * 18;
   }
   /** Event types this line can have at all, in a seeded order without back-to-back repeats; storm at most once. */
@@ -110,19 +110,20 @@ export class Events {
     this.wait -= dt;
     if (this.wait > 0 || this.pi >= this.plan.length) return;
     const type = this.plan[this.pi];
+    if (this.dead.has(type)) { this.pi++; return; }      // this line cannot host it: do not stall on it again
     if (this['_spawn_' + type]()) { this.last = type; this.count++; if (type === 'storm') this.stormed = true; this.pi++; this.tries = 0; }
     else {
       // not possible here (a station or the end of the line is too close, no level ground...): try the same type
       // again shortly, and give it up after half a minute so the order stays the same for every player
       this.wait = 3;
-      if (++this.tries >= 10) { this.pi++; this.tries = 0; }
+      if (++this.tries >= 10) { this.pi++; this.tries = 0; this.dead.add(type); }
     }
   }
   /** Distance ahead at which an obstacle is fair: the train can comfortably stop before it. */
   /** Animals and level crossings need level ground: not on a viaduct. */
   _onGround(s) {
     const via = this.g.world.env.viaduct;
-    return !via || (via.until !== undefined && s > via.until + 150);
+    return !via || (via.until !== undefined && s > via.until + 250);
   }
   _ahead(strict = true) {
     const g = this.g, p = g.phys, sp = g.spec, v = Math.abs(p.v);
@@ -284,8 +285,8 @@ export class Events {
     if (e.state === 'leaving') { e.lat += e.side * Math.min(7, 1.5 + (e.tl = (e.tl || 0) + dt) * 4) * dt; if (Math.abs(e.lat) > e.endLat) { e.state = 'gone'; e.car.visible = false; } }
     t.frame(e.s, _f, false, e.lat);
     _b.copy(_f.right).multiplyScalar(e.side); _r.crossVectors(_f.up, _b);
-    const out = Math.max(0, e.lat - (e.hi ?? 99), -(e.lo ?? -99) - e.lat);
-    const y = Math.abs(e.lat) < 5 ? _f.pos.y + 0.04 : lerp(_f.pos.y + 0.04, g.world.groundAt(_f.pos.x, _f.pos.z) + 0.1, smoothstep(0, 4, out));
+    const out = Math.max(0, e.lat - (e.hi ?? 99), (e.lo ?? -99) - e.lat);
+    const y = lerp(_f.pos.y + 0.04, g.world.groundAt(_f.pos.x, _f.pos.z) + 0.1, smoothstep(0, 4, out));
     e.car.matrix.makeBasis(_r, _f.up, _b).setPosition(_f.pos.x, y, _f.pos.z);
     e.car.matrixWorldNeedsUpdate = true;
     e.blocked = Math.abs(e.lat) < 2.7;
@@ -429,7 +430,7 @@ export class Events {
       if (e.s - len > p.s + 25) { e.passed = true; e.passT = e.t; this._done(e, e.over < 2.5, e.over < 2.5 ? 'Express let through' : 'You held up the express'); }
       else if (e.t > e.deadline) { e.passed = true; e.passT = e.t; this._done(e, false, 'You held up the express'); }
     }
-    if (e.passed && (e.s - len > p.s + 700 || e.s > t.length + 600 || e.t > e.passT + 25)) this._end();
+    if (e.passed && (e.s - len > p.s + 1500 || e.s > t.length + 600 || e.t > e.passT + 45)) this._end();
   }
 
   /** One line for the coach bar while an event needs the driver to do something. */

@@ -1169,7 +1169,7 @@ Object.assign(TRAINS, {
     name: 'French high-speed trainset — 2 power cars + 8 trailers', controller: 'combined', powerNotches: 5, brakeNotches: 7, brakeSystem: 'ep', traction: 'electric',
     TEmax: 220, Pmax: 8800, regenMax: 160, regenPower: 8000, maxKmh: 320, epDecel: 0.75, ebDecel: 0.95, highSpeedBrakeFade: true, davis: { A: 10, B: 0.05, CdA: 12 }, rotFactor: 1.05, teRate: 140,
     sound: { motor: 'loco_de', hum: 50, horn: 'jp' }, driverSide: 1, eye: [0.45, 2.75, 6.6],
-    cab: { style: 'hsr', frameZ: 5.75, hw: 1.3, top: 3.35, windows: [[-1.15, 1.15]], winY: [2.45, 3.25], deskY: 2.2 }, wireH: 5.08, gap: 0.5,
+    cab: { style: 'hsr', frameZ: 5.75, hw: 1.3, top: 3.35, noseLen: 5, windows: [[-1.15, 1.15]], winY: [2.45, 3.25], deskY: 2.2 }, wireH: 5.08, gap: 0.5,
     consist() {
       const cars = [{ kind: 'fr', len: 22.15, mass: 68, motor: true, loco: true, cabF: true, panto: true, b: 3.6, bogie: 'loco' }];
       for (let i = 0; i < 8; i++) cars.push({ kind: 'fr', len: 18.7, mass: 40, motor: false, b: 2.6, bogie: 'hsr' });

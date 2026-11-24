@@ -691,7 +691,11 @@ class Game {
     let s0 = lo;
     // "already rolling at line speed": the whole train must be clear of the station throat before the run starts
     while (s0 < b - 400 && t.limitForTrain(s0, s0 - len) < 0.6 * t.limitAt(s0 + 300)) s0 += 10;
-    const v0 = Math.min(vAt(s0), Math.sqrt(2 * dec * Math.max(40, b - s0 - 200)));
+    // racing a ghost: start exactly where it started, even if it was recorded before the start positions changed
+    const gh = this.session.ghost;
+    let b1 = b;
+    if (gh && Number.isFinite(gh.s0) && gh.s0 > 0) { s0 = clamp(gh.s0, len + 40, t.length - 400); b1 = (st.find((x) => x.s > s0 + 60) || st[st.length - 1]).s; }
+    const v0 = Math.min(vAt(s0), Math.sqrt(2 * dec * Math.max(40, b1 - s0 - 200)));
     p.rolling(s0, v0);
     this.vm = 0;
     this.state = 'running';
@@ -701,7 +705,6 @@ class Game {
     this.score = 0;
     this.arc = new Arcade(this, { time: 150, s0 });
     this._lastBeep = 0;
-    const gh = this.session.ghost;
     if (gh && gh.samples?.length > 2) this._ghostInit(gh);
     this.pop('GO!', 'go', `${r.city} · ${Math.round(this.arc.time / 60 * 10) / 10} minutes on the clock`);
   }
@@ -1173,7 +1176,8 @@ class Game {
         // like the real systems: compare the distance a full service brake needs with the room left before the red.
         // Warn once braking harder than 70 % of what the train can do (on these rails) would be needed, and
         // intervene only when even a full service application could no longer stop it in time.
-        const cap = (this.spec.epDecel || this.spec.serviceDecel || 0.6) * Math.min(1, this.wx.adh * (this.adhK ?? 1));
+        const mu = (0.161 + 7.5 / (kmh + 44)) * this.wx.adh * (this.adhK ?? 1);         // the same grip limit the physics uses
+        const cap = Math.min(this.spec.epDecel || this.spec.serviceDecel || 0.6, mu * 9.81 * 0.82);
         const stop = (p.v * p.v) / (2 * cap), room = ns.dist - 8;
         if (stop > room * 0.7) warn = true;
         if (stop > room) enforce = true;
@@ -1230,6 +1234,7 @@ class Game {
     return { s: this.phys.s, kmh: this.phys.v * 3.6, clock: this.clock };
   }
   _frame(dt, render) {
+    this.frameN = (this.frameN || 0) + 1;
     this._fps.n++; this._fps.t += dt;
     if (this._fps.t > 1) { $('fps').textContent = `${Math.round(this._fps.n / this._fps.t)} fps`; this._fps.n = 0; this._fps.t = 0; }
     this._gamepad();                                // read the pad while paused and on the results screen too
@@ -1750,7 +1755,7 @@ class Game {
     // a phone only opens the share sheet straight after a tap, and recording took several seconds: wait for a second tap
     let canShare = false;
     try { canShare = !!navigator.canShare?.({ files: [new File([blob], name, { type: blob.type })] }); } catch (e) { canShare = false; }
-    if (canShare && btn) { this._clipBlob = { blob, name }; btn.textContent = 'Share clip'; btn.dataset.act = 'shareclip'; return; }
+    if (canShare && btn && this.touch) { this._clipBlob = { blob, name }; btn.textContent = 'Share clip'; btn.dataset.act = 'shareclip'; return; }
     const how = await shareOrSave(blob, name, 'My RailSim run');
     if (how === 'saved') this.pop('Clip saved', 'good', 'Look in your downloads folder');
   }
