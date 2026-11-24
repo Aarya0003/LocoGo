@@ -107,6 +107,10 @@ const BKEY = 'railsim_boards_v1';
 const readBoards = () => { try { return JSON.parse(localStorage.getItem(BKEY) || '{}'); } catch (e) { return {}; } };
 export function localBoard(id) { return readBoards()[id] || []; }
 const sortBoard = (rows) => rows.sort((a, b) => b.s - a.s).slice(0, 20);
+// The packaged builds (tools/package.js sets RAILSIM_STATIC) and any other static host have no leaderboard
+// server: after one 404 stop asking for it, so the console stays clean and nothing waits on a dead request.
+let noServer = !!globalThis.RAILSIM_STATIC;
+const gone = (r) => { if (r.status === 404 || r.status === 405 || r.status === 501) noServer = true; };
 export async function submitScore(id, entry) {
   const all = readBoards();
   const prev = all[id] || [];
@@ -121,15 +125,16 @@ export async function submitScore(id, entry) {
     for (const k of order.slice(0, extra)) delete all[k];
   }
   try { localStorage.setItem(BKEY, JSON.stringify(all)); } catch (e) { /* storage full */ }
+  if (noServer) return;
   try {
-    await fetch('api/board?id=' + encodeURIComponent(id), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(entry), signal: AbortSignal.timeout(2500) });
+    gone(await fetch('api/board?id=' + encodeURIComponent(id), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(entry), signal: AbortSignal.timeout(2500) }));
   } catch (e) { /* no server (static hosting): the local board still works */ }
 }
 export async function fetchBoard(id) {
   let remote = [], online = false;
-  try {
+  if (!noServer) try {
     const r = await fetch('api/board?id=' + encodeURIComponent(id), { signal: AbortSignal.timeout(2000) });
-    if (r.ok && (r.headers.get('content-type') || '').includes('json')) { remote = await r.json(); online = true; }
+    if (r.ok && (r.headers.get('content-type') || '').includes('json')) { remote = await r.json(); online = true; } else gone(r);
   } catch (e) { /* offline */ }
   const seen = new Set(), rows = [];
   for (const e of [...remote, ...localBoard(id)]) {

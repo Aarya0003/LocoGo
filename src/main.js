@@ -14,9 +14,18 @@ import { PAINTS, HORNS, DECOR, paintById, hornById, touchStreak, dailySpec, sett
 import { Events } from './events.js';
 import { Arcade, Comfort, rateStop, starText } from './play.js';
 import { TouchUI, isTouchDevice } from './touch.js';
+import { portal } from './portal.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
+await portal.init();                                   // CrazyGames build only; returns at once everywhere else
+/** The menu page. Keeps any query parameters a game portal put on the URL and drops the game's own. */
+const menuUrl = (tab) => {
+  const u = new URL(location.href);
+  for (const k of ['route', 'time', 'weather', 'q', 'tab', 'ghost', 'autostart', 'intro']) u.searchParams.delete(k);
+  if (tab) u.searchParams.set('tab', tab);
+  return (u.pathname + u.search).replace(/"/g, '%22');
+};
 /** localStorage can throw (blocked site data, some embeds): the game must still run, just without saving settings. */
 const ls = {
   get: (k) => { try { return window.localStorage.getItem(k); } catch (e) { return null; } },
@@ -34,7 +43,8 @@ const sel = { route: params.get('route') || 'mumbai', time: params.get('time') |
 const esc = (t) => String(t).replace(/[<>&"']/g, '');
 const streakNews = touchStreak(career);
 saveCareer(career);
-const challenge = params.get('ghost') ? decodeGhost(params.get('ghost')) : null;
+const ghostParam = params.get('ghost') || portal.inviteParam('ghost');
+const challenge = ghostParam ? decodeGhost(ghostParam) : null;
 const trainStats = (id) => { const t = TRAINS[id]; return { kw: t.Pmax, kmh: t.maxKmh, te: t.TEmax }; };
 
 function refreshWallet() {
@@ -272,6 +282,7 @@ class Game {
     this.canvas = $('c');
     this.keys = {};
     this.running = false;
+    portal.onMute(() => this.audio?.setMuted(this.muted || portal.muted));   // the portal's mute wins over the game's own
   }
 
   /** Starts a run; if anything fails while loading, say so instead of leaving the loading screen up for ever. */
@@ -281,7 +292,7 @@ class Game {
       console.error(e);
       this.running = false;
       $('loading').hidden = false;
-      $('loadText').innerHTML = `This run could not be loaded (${esc(e?.message || e)}). <a href="${location.pathname}" style="color:var(--acc)">Back to the menu</a>`;
+      $('loadText').innerHTML = `This run could not be loaded (${esc(e?.message || e)}). <a href="${menuUrl()}" style="color:var(--acc)">Back to the menu</a>`;
     }
   }
   async _start(route, timeKey, weatherKey, quality, session = { mode: 'free', cityId: route.id, trainId: route.train }) {
@@ -292,7 +303,8 @@ class Game {
     this.simple = this.quick || ctrlPref === 'simple' || (ctrlPref === 'auto' && this.touch);
     this.eventsOn = !!session.fair || ls.get('rs_events') !== '0';      // a daily or a ghost race has the same surprises for everyone
     this._portrait = matchMedia('(orientation: portrait) and (pointer: coarse)');
-    if (this.touch) TouchUI.goFullscreen();
+    if (this.touch && !portal.ownsFullscreen) TouchUI.goFullscreen();
+    portal.loadingStart();
     $('menu').hidden = true;
     document.body.classList.add('ingame');
     $('loading').hidden = false;
@@ -310,6 +322,7 @@ class Game {
     const spec = (this.spec = applyUpgrades(trainId, session.ghost ? session.ghost.u || undefined : session.fair ? undefined : career.upgrades[trainId]));
     // audio context must be created inside the click gesture
     try { this.audio = new TrainAudio(spec, route, { horn: hornById(career.cos.horn) }); } catch (e) { this.audio = null; }
+    if (portal.muted) this.audio?.setMuted(true);
 
     const renderer = (this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'high-performance', stencil: false }));
     // dynamic resolution: the internal render scale adapts to hold the frame rate
@@ -384,6 +397,7 @@ class Game {
 
     $('loading').hidden = true;
     $('hud').hidden = false;
+    portal.loadingStop();
     this.running = true;
     this.last = performance.now();
     this._hudT = 0; this._cabT = 0; this._fps = { n: 0, t: 0 };
@@ -856,7 +870,7 @@ class Game {
         case 't': if (this.quick) break; this.warp = this.warp === 1 ? 2 : this.warp === 2 ? 4 : 1; this.msg(`Time ×${this.warp}`, 'info', 2); break;
         case 'p': case 'escape': this.paused = !this.paused; $('pause').hidden = !this.paused; break;
         case 'h': $('help').hidden = !$('help').hidden; break;
-        case 'm': this.muted = !this.muted; this.audio?.setMuted(this.muted); break;
+        case 'm': this.muted = !this.muted; this.audio?.setMuted(this.muted || portal.muted); break;
         case 'u': $('hud').classList.toggle('min'); break;
         case 'v': this.look.yaw = 0; this.look.pitch = -0.13; this.look.fov = 62; break;
         case 'k':
@@ -874,6 +888,8 @@ class Game {
     // and silence the train while the tab is hidden
     const release = () => { this.audio?.hornOn(false); this.horn = false; c.sand = false; };
     addEventListener('blur', release);
+    // iPhones only let sound start from a finished touch (touchend), not from pointerdown
+    addEventListener('touchend', () => { if (this.running && !document.hidden) this.audio?.resume(); }, { passive: true });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) { release(); this.audio?.ctx?.suspend?.(); }
       else if (this.running) this.audio?.resume();
@@ -926,7 +942,7 @@ class Game {
       const b = e.target.closest('[data-act]');
       if (!b) return;
       const act = b.dataset.act;
-      if (act === 'menu') location.href = location.pathname + (this.session.mode === 'career' ? '?tab=career' : this.session.mode === 'quick' ? '?tab=play' : '?tab=free');
+      if (act === 'menu') { portal.playing(false); location.href = menuUrl(this.session.mode === 'career' ? 'career' : this.session.mode === 'quick' ? 'play' : 'free'); }
       if (act === 'restart') this.retry();
       if (act === 'shot') this.shareShot();
       if (act === 'clip') this.recordClip(8, b);
@@ -1009,7 +1025,7 @@ class Game {
   }
   _speak(text) {
     try {
-      if (!window.speechSynthesis || this.muted) return;
+      if (!window.speechSynthesis || this.muted || portal.muted) return;
       const u = new SpeechSynthesisUtterance(text);
       u.lang = { mumbai: 'en-IN', konkan: 'en-IN', himalaya: 'en-IN', delhi: 'hi-IN', london: 'en-GB', tokyo: 'ja-JP', rhine: 'de-DE', swiss: 'de-CH', paris: 'fr-FR', arizona: 'en-US' }[this.route.env];
       u.rate = 0.95; u.volume = 0.8;
@@ -1206,6 +1222,7 @@ class Game {
     this.last = now;
     this._frame(dt, true);
     if (!this.paused) this._drs(ms);
+    portal.playing(this.running && !this.intro && !this.paused && !this.finished);   // the portal hears starts and breaks
   }
   /** Headless stepping for automated tests: simulate `sec` seconds at 20 Hz. */
   simulate(sec, render = false) {
@@ -1682,6 +1699,7 @@ class Game {
     const { pay } = settleQuick(career, ss.cityId, score);
     submitScore(board, { n: career.name, s: score, t: Date.now(), g: code }).then(() => { const el = $('sumBoard'); if (el) fillBoard(el, board, false); });
     const gh = this.ghostRun, beat = gh && score > gh.score;
+    if ((isBest && prev) || beat || (daily && daily.pay)) portal.happy();
     $('summary').hidden = false;
     $('summary').innerHTML = `<h2>${reason}${ss.daily ? ' — daily challenge' : ''}</h2>
       <div class="grade">${fmt(score)}</div>
@@ -1737,9 +1755,14 @@ class Game {
     if (how === 'saved') this.pop('Clip saved', 'good', 'Look in your downloads folder');
   }
   async copyChallenge(btn) {
-    const url = `${location.origin}${location.pathname}?ghost=${this.lastCode}`;
+    // on a portal the link must open the portal's game page, not the raw game files
+    const url = portal.name ? await portal.inviteLink({ ghost: this.lastCode }) : `${location.origin}${location.pathname}?ghost=${this.lastCode}`;
+    if (!url) { btn.textContent = 'Links not available here'; return; }
     if (this.touch && navigator.share) { try { await navigator.share({ url, text: 'Can you beat my RailSim run?' }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
-    try { await navigator.clipboard.writeText(url); btn.textContent = 'Link copied ✓'; } catch (e) { prompt('Copy this challenge link and send it to a friend:', url); }
+    try { await navigator.clipboard.writeText(url); btn.textContent = 'Link copied ✓'; } catch (e) {
+      if (portal.name) this.pop('Challenge link', 'info', url);       // no pop-up dialogs inside a portal's frame
+      else prompt('Copy this challenge link and send it to a friend:', url);
+    }
   }
 }
 const _cp = new THREE.Vector3(), _tp = new THREE.Vector3(), _tp2 = new THREE.Vector3(), _cd = new THREE.Vector3(), _v2 = new THREE.Vector2();

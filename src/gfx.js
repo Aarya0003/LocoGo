@@ -378,7 +378,17 @@ const COMPOSITE_FS = `
       if ( uRays > 0.001 ) {
         // sun shafts: smear the bright sky around the sun outwards across the frame
         vec2 stepv = ( uSunUv - vUv ) * ( 0.8 / 6.0 ); vec2 p = vUv; vec3 rays = vec3( 0.0 ); float w = 1.0;
-        for ( int i = 0; i < 6; i ++ ) { p += stepv; rays += texture2D( tBloom, p ).rgb * w; w *= 0.8; }
+        for ( int i = 0; i < 6; i ++ ) {
+          p += stepv;
+          #ifdef SPEEDFX
+            // only the sky (and the far horizon) feeds the shafts: bright lights such as headlights would otherwise be
+            // copied into a trail of specks towards the sun
+            float sky = step( 0.9999, texture2D( tDepth, p ).x );
+          #else
+            float sky = 1.0;
+          #endif
+          rays += texture2D( tBloom, p ).rgb * w * sky; w *= 0.8;
+        }
         c += rays * uRays;
       }
     #endif

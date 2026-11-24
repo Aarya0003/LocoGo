@@ -4,8 +4,8 @@
 //  - the page itself is always stored as ./index.html, whatever query string it was opened with
 //  - textures, skies and the engine are served from the cache first; the game code is fetched fresh when
 //    online, with the cached copy as the offline fallback
-const CACHE = 'railsim-60084f85e0';
-const SHELL = ["./","./index.html","./manifest.webmanifest","./assets/icons/icon-192.png","./assets/icons/icon-512.png","./src/audio.js","./src/buildings.js","./src/cab.js","./src/career.js","./src/events.js","./src/gfx.js","./src/main.js","./src/meta.js","./src/physics.js","./src/play.js","./src/routes.js","./src/scenery.js","./src/signals.js","./src/touch.js","./src/track.js","./src/trains.js","./src/util.js","./src/world.js","./vendor/three/build/three.module.js","./vendor/three/examples/jsm/loaders/RGBELoader.js","./vendor/three/examples/jsm/utils/BufferGeometryUtils.js"];
+const CACHE = 'railsim-87c720c637';
+const SHELL = ["./","./index.html","./manifest.webmanifest","./assets/icons/icon-192.png","./assets/icons/icon-512.png","./src/audio.js","./src/buildings.js","./src/cab.js","./src/career.js","./src/events.js","./src/gfx.js","./src/main.js","./src/meta.js","./src/physics.js","./src/play.js","./src/portal.js","./src/routes.js","./src/scenery.js","./src/signals.js","./src/touch.js","./src/track.js","./src/trains.js","./src/util.js","./src/world.js","./vendor/three/build/three.module.js","./vendor/three/examples/jsm/loaders/RGBELoader.js","./vendor/three/examples/jsm/utils/BufferGeometryUtils.js"];
 const STATIC = /\/(assets|vendor|node_modules)\//;
 
 self.addEventListener('install', (e) => {

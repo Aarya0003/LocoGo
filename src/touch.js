@@ -1,3 +1,5 @@
+import { portal } from './portal.js';
+
 /**
  * On-screen controls for phones and tablets. Every button presses the same key the keyboard
  * would, so the touch layout can never drift out of step with the real controls.
@@ -9,6 +11,7 @@ export const isTouchDevice = () => {
   try { pref = localStorage.getItem('rs_touch'); } catch (e) { pref = null; }
   if (pref === '1') return true;
   if (pref === '0') return false;
+  if (portal.device) return portal.device !== 'desktop';     // on a portal, its device report beats guessing from the screen
   return matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0;
 };
 
