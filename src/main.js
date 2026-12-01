@@ -949,7 +949,7 @@ class Game {
       if (act === 'restart') this.retry();
       if (act === 'shot') this.shareShot();
       if (act === 'clip') this.recordClip(8, b);
-      if (act === 'shareclip' && this._clipBlob) { const { blob, name } = this._clipBlob; this._clipBlob = null; b.textContent = 'Record clip'; b.dataset.act = 'clip'; shareOrSave(blob, name, 'My RailSim run'); }
+      if (act === 'shareclip' && this._clipBlob) { const { blob, name } = this._clipBlob; this._clipBlob = null; b.textContent = 'Record clip'; b.dataset.act = 'clip'; shareOrSave(blob, name, 'My LocoGo run'); }
       if (act === 'link') this.copyChallenge(b);
     });
   }
@@ -1740,7 +1740,7 @@ class Game {
     const card = makeCard(this.canvas, this._shareInfo());
     const blob = await new Promise((res) => card.toBlob(res, 'image/jpeg', 0.92));
     if (!blob) return;
-    const how = await shareOrSave(blob, `railsim-${this.route.id}.jpg`, 'My RailSim run');
+    const how = await shareOrSave(blob, `locogo-${this.route.id}.jpg`, 'My LocoGo run');
     if (how === 'saved') this.pop('Picture saved', 'good', 'Look in your downloads folder');
   }
   async recordClip(sec = 8, btn) {
@@ -1751,19 +1751,19 @@ class Game {
     const blob = await this.clip.start(sec);
     if (btn) btn.textContent = 'Record clip';
     if (!blob.size) return;
-    const name = `railsim-${this.route.id}.${blob.type.includes('mp4') ? 'mp4' : 'webm'}`;
+    const name = `locogo-${this.route.id}.${blob.type.includes('mp4') ? 'mp4' : 'webm'}`;
     // a phone only opens the share sheet straight after a tap, and recording took several seconds: wait for a second tap
     let canShare = false;
     try { canShare = !!navigator.canShare?.({ files: [new File([blob], name, { type: blob.type })] }); } catch (e) { canShare = false; }
     if (canShare && btn && this.touch) { this._clipBlob = { blob, name }; btn.textContent = 'Share clip'; btn.dataset.act = 'shareclip'; return; }
-    const how = await shareOrSave(blob, name, 'My RailSim run');
+    const how = await shareOrSave(blob, name, 'My LocoGo run');
     if (how === 'saved') this.pop('Clip saved', 'good', 'Look in your downloads folder');
   }
   async copyChallenge(btn) {
     // on a portal the link must open the portal's game page, not the raw game files
     const url = portal.name ? await portal.inviteLink({ ghost: this.lastCode }) : `${location.origin}${location.pathname}?ghost=${this.lastCode}`;
     if (!url) { btn.textContent = 'Links not available here'; return; }
-    if (this.touch && navigator.share) { try { await navigator.share({ url, text: 'Can you beat my RailSim run?' }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
+    if (this.touch && navigator.share) { try { await navigator.share({ url, text: 'Can you beat my LocoGo run?' }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
     try { await navigator.clipboard.writeText(url); btn.textContent = 'Link copied ✓'; } catch (e) {
       if (portal.name) this.pop('Challenge link', 'info', url);       // no pop-up dialogs inside a portal's frame
       else prompt('Copy this challenge link and send it to a friend:', url);

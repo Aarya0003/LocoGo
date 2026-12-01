@@ -199,7 +199,7 @@ export function drawCard(ctx, src, W, H, info) {
   ctx.font = `600 ${26 * u}px "Segoe UI", Arial`; ctx.fillStyle = '#e9edf1';
   ctx.fillText(info.line || '', 48 * u, H - 38 * u);
   ctx.textAlign = 'right'; ctx.font = `800 ${30 * u}px "Segoe UI", Arial`; ctx.fillStyle = '#fff';
-  ctx.fillText('RAILSIM', W - 48 * u, H - 62 * u);
+  ctx.fillText('LOCOGO', W - 48 * u, H - 62 * u);
   ctx.font = `400 ${18 * u}px "Segoe UI", Arial`; ctx.fillStyle = '#ffb21a';
   ctx.fillText('World Lines', W - 48 * u, H - 38 * u);
 }

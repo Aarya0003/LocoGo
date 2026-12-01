@@ -1,6 +1,6 @@
 {
-  "name": "RailSim World Lines",
-  "short_name": "RailSim",
+  "name": "LocoGo: World Lines",
+  "short_name": "LocoGo",
   "description": "Drive real trains with real controls through ten cities: Quick Play, daily challenges, career and ghost races.",
   "start_url": "./index.html",
   "scope": "./",
